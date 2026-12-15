@@ -10,6 +10,7 @@ mkdir -p "$QT_STORE_WORK/build/nasm"
 (
   cd "$QT_STORE_WORK/build/nasm"
   "$QT_STORE_WORK/sources/nasm/configure" --prefix="$QT_STORE_WORK/tools"
+  make dirs
   make -j"$QT_STORE_JOBS" nasm
   cp nasm "$QT_STORE_WORK/tools/bin/nasm"
 ) 2>&1 | tee "$QT_STORE_WORK/logs/nasm.log"
