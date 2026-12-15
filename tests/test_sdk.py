@@ -98,8 +98,18 @@ class SDKTests(unittest.TestCase):
         errors = io.StringIO()
         with patch("sys.stderr", errors):
             with self.assertRaises(subprocess.CalledProcessError):
-                self.sdk.run(sys.executable, "-c", "import sys; print('native tool detail', file=sys.stderr); sys.exit(1)")
+                self.sdk.run(sys.executable, "-c",
+                             "import sys; sys.stderr.buffer.write(b'native tool detail \\x89\\n'); sys.exit(1)")
         self.assertIn("native tool detail", errors.getvalue())
+        self.assertIn("\\x89", errors.getvalue())
+
+    def test_non_utf8_native_output_preserves_private_selector_detection(self):
+        output = self.sdk.run(sys.executable, "-c",
+                              "import sys; sys.stdout.buffer.write(b'\\x89\\xff\\n"
+                              "Contents of (__DATA,__objc_selrefs) section\\n0x1 _helpCursor\\n')")
+        self.assertIn("\\x89\\xff", output)
+        with self.assertRaisesRegex(ValueError, "private API"):
+            self.sdk.check_private_apis("", self.sdk.selector_references(output))
 
     def test_download_retries_transient_server_failure(self):
         error = urllib.error.HTTPError("https://example.com/source", 503, "unavailable", {}, None)

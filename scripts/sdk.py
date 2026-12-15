@@ -36,7 +36,9 @@ FFMPEG_REQUIRED_FEATURES = (
 
 def run(*args):
     try:
-        return subprocess.check_output([str(arg) for arg in args], text=True, stderr=subprocess.STDOUT)
+        # otool may emit raw bytes; escape them without dropping ASCII symbol names.
+        return subprocess.check_output([str(arg) for arg in args], encoding="utf-8",
+                                       errors="backslashreplace", stderr=subprocess.STDOUT)
     except subprocess.CalledProcessError as error:
         if error.output:
             print(error.output, file=sys.stderr)
