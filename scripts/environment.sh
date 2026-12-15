@@ -20,7 +20,8 @@ fi
 DEVELOPER_DIR="/Applications/Xcode_$(config_value xcodeVersion).app/Contents/Developer"
 export DEVELOPER_DIR
 [[ -d "$DEVELOPER_DIR" ]] || { echo "Pinned Xcode is unavailable: $DEVELOPER_DIR" >&2; exit 1; }
-actual_xcode="$(xcodebuild -version | head -n 1)"
+actual_xcode="$(xcodebuild -version)"
+actual_xcode="${actual_xcode%%$'\n'*}"
 actual_sdk="$(xcrun --sdk macosx --show-sdk-version)"
 if [[ "$actual_xcode" != "Xcode $(config_value xcodeVersion)" || "$actual_sdk" != "$(config_value macosSdkVersion)" ]]; then
   echo "Pinned toolchain mismatch: $actual_xcode, macOS SDK $actual_sdk" >&2
