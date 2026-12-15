@@ -64,7 +64,6 @@ qt_store_cmake_args=(
   '-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local'
   "-DCMAKE_PROGRAM_PATH=$QT_STORE_WORK/tools/bin;/usr/bin;/bin;$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin"
   "-DCMAKE_PREFIX_PATH=$QT_STORE_PREFIX;$QT_STORE_PREFIX/external"
-  -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
   -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_BENCHMARKS=OFF
 )
 

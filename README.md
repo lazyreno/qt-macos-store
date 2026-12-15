@@ -72,8 +72,8 @@ work/checks/bin/python -m unittest discover -s tests -v
 for script in scripts/*.sh; do bash -n "$script"; done
 ```
 
-Python 脚本需要 Python 3.11.8 或更高版本。`actionlint` 和 `shellcheck` 可用于
-额外检查工作流和脚本。
+Python 脚本需要 Python 3.11.8 或更高版本；配置策略回归还需 CMake 3.22 或更高版本，
+只运行脚本模式，不编译代码。`actionlint` 和 `shellcheck` 可用于额外检查工作流和脚本。
 
 工作流回归检查覆盖手动触发、阶段产物衔接、架构声明和 Bash `pipefail`，避免
 `脚本 | tee` 隐藏原始失败状态。
