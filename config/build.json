@@ -1,0 +1,15 @@
+{
+  "sdkVersion": "20261215.1",
+  "qtVersion": "6.10.1",
+  "runner": "macos-15-intel",
+  "xcodeVersion": "26.0.1",
+  "macosSdkVersion": "26.0",
+  "minimumSystemVersion": "13.0",
+  "architectures": ["x86_64", "arm64"],
+  "modules": ["qtbase", "qtshadertools", "qtsvg", "qtdeclarative", "qttools", "qtmultimedia", "qttranslations"],
+  "stages": {
+    "base": ["qtbase"],
+    "quick": ["qtshadertools", "qtsvg", "qtdeclarative"],
+    "tools-media": ["qttools", "qtmultimedia", "qttranslations"]
+  }
+}

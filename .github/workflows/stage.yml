@@ -1,0 +1,99 @@
+name: Qt SDK build stage
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        type: string
+        required: true
+      input-artifact:
+        type: string
+        default: ''
+      output-artifact:
+        type: string
+        required: true
+      package:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+    env:
+      QT_STORE_STAGE: ${{ inputs.stage }}
+      QT_STORE_PYTHON: ${{ github.workspace }}/work/tools/bin/python
+      QT_STORE_EXPECTED_ARCH: x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned build tools
+        run: |
+          python3 -m venv work/tools
+          work/tools/bin/python -m pip install --only-binary=:all: -r config/requirements-build.txt
+      - name: Check host tools before restoring or building SDK
+        run: bash scripts/preflight.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.input-artifact != ''
+        with:
+          name: ${{ inputs.input-artifact }}
+          path: work/transfer
+      - name: Restore SDK from preceding stage
+        if: inputs.input-artifact != ''
+        run: |
+          mkdir -p work/sdk
+          tar -xzf work/transfer/sdk.tar.gz -C work/sdk
+          rm -rf work/transfer
+      - name: Build dependencies or Qt modules
+        run: |
+          if [[ "$QT_STORE_STAGE" == dependencies ]]; then
+            bash scripts/build-dependencies.sh
+          else
+            bash scripts/build-qt.sh "$QT_STORE_STAGE"
+          fi
+      - name: Pack intermediate SDK
+        if: ${{ !inputs.package }}
+        run: |
+          mkdir -p work/transfer
+          tar -C work/sdk -czf work/transfer/sdk.tar.gz macos-store
+      - name: Audit and package SDK
+        if: inputs.package
+        run: work/tools/bin/python scripts/sdk.py package
+      - name: Upload intermediate SDK
+        if: ${{ !inputs.package }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.output-artifact }}
+          path: work/transfer/sdk.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Upload SDK archive, checksum and index
+        if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.output-artifact }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Upload logs even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ inputs.stage }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            work/logs/
+            work/sdk/macos-store/metadata/
+            work/build/**/CMakeFiles/CMakeConfigureLog.yaml
+            work/build/**/CMakeCache.txt
+            work/build/**/config.log
+            work/build/**/ffbuild/config.log

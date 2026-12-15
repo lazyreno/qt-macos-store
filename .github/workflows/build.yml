@@ -1,0 +1,113 @@
+name: Build Qt Mac App Store SDK
+
+# Uploading or merging configuration must not start an expensive Qt build.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: qt-macos-store-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install static-check dependencies
+        run: |
+          python3 -m venv work/checks
+          work/checks/bin/python -m pip install --only-binary=:all: -r config/requirements-check.txt
+      - run: work/checks/bin/python -m unittest discover -s tests -v
+      - run: for script in scripts/*.sh; do bash -n "$script"; done
+
+  dependencies:
+    needs: check
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: dependencies
+      output-artifact: qt-dependencies
+
+  base:
+    needs: dependencies
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: base
+      input-artifact: qt-dependencies
+      output-artifact: qt-base
+
+  quick:
+    needs: base
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: quick
+      input-artifact: qt-base
+      output-artifact: qt-quick
+
+  tools-media:
+    needs: quick
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: tools-media
+      input-artifact: qt-quick
+      output-artifact: qt-sdk
+      package: true
+
+  relocation:
+    needs: tools-media
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x86_64
+          - runner: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: qt-sdk
+          path: dist
+      - name: Install pinned build tools
+        run: |
+          python3 -m venv work/tools
+          work/tools/bin/python -m pip install --only-binary=:all: -r config/requirements-build.txt
+      - name: Check relocation runner tools
+        env:
+          QT_STORE_PYTHON: ${{ github.workspace }}/work/tools/bin/python
+          QT_STORE_EXPECTED_ARCH: ${{ matrix.arch }}
+        run: bash scripts/preflight.sh
+      - name: Verify checksum and relocate SDK
+        run: |
+          set -euo pipefail
+          cd dist
+          shasum -a 256 -c ./*.sha256
+          mkdir -p "$RUNNER_TEMP/relocated Qt"
+          tar -xzf ./*.tar.gz -C "$RUNNER_TEMP/relocated Qt"
+      - name: Compile and run SDK smoke test
+        env:
+          QT_STORE_PYTHON: ${{ github.workspace }}/work/tools/bin/python
+          QT_STORE_EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          bash scripts/smoke-test.sh "$RUNNER_TEMP/relocated Qt/macos-store" 2>&1 | tee smoke.log
+      - name: Save relocation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relocation-${{ matrix.runner }}
+          retention-days: 7
+          path: |
+            smoke.log
+            work/sdk/macos-store/metadata/environment/
+            ${{ runner.temp }}/qt-store-smoke/build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: warn

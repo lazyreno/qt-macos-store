@@ -1,19 +1,52 @@
-CMakeLists.txt.user
+# SDK sources, build tools and generated artifacts
+work/
+build/
+Build/
+build-*/
+dist/
+
+# Compiled files and debug information
+*.d
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app/
+*.dSYM/
+*.pdb
+
+# CMake generated files and local presets
+CMakeFiles/
 CMakeCache.txt
-CMakeFiles
-CMakeScripts
-Testing
-Makefile
+CMakeScripts/
 cmake_install.cmake
+Makefile
 install_manifest.txt
 compile_commands.json
 CTestTestfile.cmake
-_deps
+_deps/
+CMakeLists.txt.user*
 CMakeUserPresets.json
 
-# CLion
-#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
-#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
-#  and can be added to the global gitignore or merged into this file.  For a more nuclear
-#  option (not recommended) you can uncomment the following to ignore the entire idea folder.
-#cmake-build-*
+# Test output and caches
+Testing/
+.cache/
+__pycache__/
+*.py[cod]
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+*.swp
+.DS_Store
+
+# Local planning and execution notes
+/docs/
+.superpowers/
