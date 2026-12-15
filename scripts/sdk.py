@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 import urllib.error
@@ -34,7 +35,12 @@ FFMPEG_REQUIRED_FEATURES = (
 
 
 def run(*args):
-    return subprocess.check_output([str(arg) for arg in args], text=True, stderr=subprocess.STDOUT)
+    try:
+        return subprocess.check_output([str(arg) for arg in args], text=True, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as error:
+        if error.output:
+            print(error.output, file=sys.stderr)
+        raise
 
 
 def write_json(path, value):
@@ -204,9 +210,13 @@ def normalize(root):
     for path in macho_files(root):
         if path.suffix == ".a":
             continue  # Universal static permission plugins have no install IDs or RPATH.
+        headers = (line.split() for line in run("otool", "-hv", path).splitlines())
+        types = {fields[4] for fields in headers if len(fields) > 4 and fields[0].startswith(("MH_MAGIC", "MH_CIGAM"))}
+        if not types.intersection({"EXECUTE", "DYLIB", "BUNDLE"}):
+            continue  # Relocatable objects and debug files have no runtime loading paths.
         # Frameworks may have resources and symlinks; only mutate the real Mach-O file.
         path.chmod(path.stat().st_mode | 0o200)
-        if re.search(r"\bDYLIB\b", run("otool", "-hv", path)):
+        if "DYLIB" in types:
             relative = path.relative_to(root)
             name = str(relative.relative_to("lib")) if relative.parts[0] == "lib" else path.name
             if relative.parts[0] == "external":

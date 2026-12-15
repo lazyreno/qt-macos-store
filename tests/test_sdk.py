@@ -33,6 +33,74 @@ class SDKTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 self.sdk.verify_digest(path, "0" * 64)
 
+    def test_normalize_preserves_relocatable_objects(self):
+        for name in ("resource.o", "resource-without-extension"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                path = root / name
+                content = b"\xca\xfe\xba\xbeobject-fixture"
+                path.write_bytes(content)
+                path.chmod(0o444)
+
+                def native_tool(*args):
+                    if args[:2] == ("otool", "-hv"):
+                        return ("MH_MAGIC_64 X86_64 ALL 0x00 OBJECT 4 400 SUBSECTIONS_VIA_SYMBOLS\n"
+                                "MH_MAGIC_64 ARM64 ALL 0x00 OBJECT 4 400 SUBSECTIONS_VIA_SYMBOLS\n")
+                    if args[:2] in (("otool", "-L"), ("otool", "-l")):
+                        return ""
+                    self.fail(f"A relocatable object must not be mutated: {args}")
+
+                with patch.object(self.sdk, "run", side_effect=native_tool):
+                    self.sdk.normalize(root)
+                self.assertEqual(path.read_bytes(), content)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o444)
+
+    def test_normalize_still_processes_runtime_macho_types(self):
+        for kind in ("EXECUTE", "DYLIB", "BUNDLE"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                # The header type decides processing, not the filename extension.
+                path = root / "runtime.o"
+                path.write_bytes(b"\xca\xfe\xba\xberuntime-fixture")
+                calls = []
+
+                def native_tool(*args):
+                    calls.append(args)
+                    if args[:2] == ("otool", "-hv"):
+                        return f"MH_MAGIC_64 X86_64 ALL 0x00 {kind} 4 400 NOUNDEFS\n"
+                    return ""
+
+                with patch.object(self.sdk, "run", side_effect=native_tool):
+                    self.sdk.normalize(root)
+                self.assertTrue(any(c[:2] == ("install_name_tool", "-add_rpath") for c in calls))
+                self.assertTrue(any(c[0] == "codesign" for c in calls))
+                self.assertEqual(any(c[:2] == ("install_name_tool", "-id") for c in calls), kind == "DYLIB")
+
+    def test_object_imports_remain_subject_to_private_api_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "resource.o").write_bytes(b"\xca\xfe\xba\xbeobject-fixture")
+
+            def native_tool(*args):
+                if args[:2] == ("lipo", "-archs"):
+                    return "x86_64 arm64"
+                if args[0] == "otool" and "-l" in args:
+                    return "cmd LC_BUILD_VERSION\nminos 13.0\n"
+                if args[0] == "nm":
+                    return "U _csr_get_active_config"
+                return ""
+
+            with patch.object(self.sdk, "run", side_effect=native_tool):
+                with self.assertRaisesRegex(ValueError, "private API"):
+                    self.sdk.audit_binaries(root)
+
+    def test_native_tool_failure_retains_original_diagnostics(self):
+        errors = io.StringIO()
+        with patch("sys.stderr", errors):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.sdk.run(sys.executable, "-c", "import sys; print('native tool detail', file=sys.stderr); sys.exit(1)")
+        self.assertIn("native tool detail", errors.getvalue())
+
     def test_download_retries_transient_server_failure(self):
         error = urllib.error.HTTPError("https://example.com/source", 503, "unavailable", {}, None)
         with tempfile.TemporaryDirectory() as directory:
