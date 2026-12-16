@@ -41,6 +41,12 @@ jobs:
           path: dist
           github-token: ${{ github.token }}
           run-id: ${{ inputs.sdk-run-id }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: qt-verify-runtime
+          path: work/verification
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.sdk-run-id }}
       - name: Install pinned build tools
         run: |
           python3 -m venv work/tools

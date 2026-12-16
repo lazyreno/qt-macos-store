@@ -12,6 +12,11 @@ config_value() {
     "$QT_STORE_ROOT/config/build.json" "$1"
 }
 
+dependency_target() {
+  "$QT_STORE_PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["dependencyTargets"][sys.argv[2]])' \
+    "$QT_STORE_ROOT/config/build.json" "$1"
+}
+
 [[ "$(uname -s)" == Darwin ]] || { echo 'A macOS runner is required.' >&2; exit 1; }
 if [[ -n "${QT_STORE_EXPECTED_ARCH:-}" && "$(uname -m)" != "$QT_STORE_EXPECTED_ARCH" ]]; then
   echo "Runner architecture mismatch: expected $QT_STORE_EXPECTED_ARCH, got $(uname -m)" >&2
@@ -21,10 +26,13 @@ DEVELOPER_DIR="/Applications/Xcode_$(config_value xcodeVersion).app/Contents/Dev
 export DEVELOPER_DIR
 [[ -d "$DEVELOPER_DIR" ]] || { echo "Pinned Xcode is unavailable: $DEVELOPER_DIR" >&2; exit 1; }
 actual_xcode="$(xcodebuild -version)"
+actual_build="${actual_xcode##*$'\n'}"
 actual_xcode="${actual_xcode%%$'\n'*}"
 actual_sdk="$(xcrun --sdk macosx --show-sdk-version)"
-if [[ "$actual_xcode" != "Xcode $(config_value xcodeVersion)" || "$actual_sdk" != "$(config_value macosSdkVersion)" ]]; then
-  echo "Pinned toolchain mismatch: $actual_xcode, macOS SDK $actual_sdk" >&2
+[[ "$actual_xcode" == "Xcode 16" ]] && actual_xcode="Xcode 16.0"
+if [[ "$actual_xcode" != "Xcode $(config_value xcodeVersion)" || "$actual_build" != "Build version 16A242d" ||
+      "$actual_sdk" != "$(config_value macosSdkVersion)" ]]; then
+  echo "Pinned toolchain mismatch: $actual_xcode ($actual_build), macOS SDK $actual_sdk" >&2
   exit 1
 fi
 
@@ -42,7 +50,7 @@ MACOSX_DEPLOYMENT_TARGET="$(config_value minimumSystemVersion)"
 CC="$(xcrun -f clang)"
 CXX="$(xcrun -f clang++)"
 export SDKROOT MACOSX_DEPLOYMENT_TARGET CC CXX
-export PKG_CONFIG_PATH='' PKG_CONFIG_LIBDIR="$QT_STORE_PREFIX/external/lib/pkgconfig"
+export PKG_CONFIG_PATH='' PKG_CONFIG_LIBDIR="$QT_STORE_WORK/sdk/inputs/ffmpeg/lib/pkgconfig"
 QT_STORE_JOBS="$(sysctl -n hw.ncpu)"
 export QT_STORE_JOBS
 mkdir -p "$QT_STORE_WORK/logs" "$QT_STORE_PREFIX/metadata/environment"
@@ -57,14 +65,13 @@ qt_store_cmake_args=(
   "-DCMAKE_OSX_SYSROOT=$SDKROOT"
   "-DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
   '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64'
-  -DCMAKE_BUILD_TYPE=Release
   -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
   -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
   -DCMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH=OFF
   -DCMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH=OFF
   '-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local'
   "-DCMAKE_PROGRAM_PATH=$QT_STORE_WORK/tools/bin;/usr/bin;/bin;$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin"
-  "-DCMAKE_PREFIX_PATH=$QT_STORE_PREFIX;$QT_STORE_PREFIX/external"
+  "-DCMAKE_PREFIX_PATH=$QT_STORE_PREFIX"
   -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_BENCHMARKS=OFF
 )
 

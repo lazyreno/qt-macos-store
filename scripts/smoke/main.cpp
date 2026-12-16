@@ -1,4 +1,4 @@
-#include <QGuiApplication>
+#include <QApplication>
 #include <QLibraryInfo>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -16,7 +16,7 @@ int main(int argc, char **argv)
         return 6;
     }
     const auto backend = QString::fromLatin1(argv[1]);
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     if (QString::fromLatin1(qVersion()) != QStringLiteral("6.10.1")) {
         qCritical() << "Unexpected Qt version:" << qVersion();
         return 1;
@@ -30,6 +30,18 @@ int main(int argc, char **argv)
         || QSslSocket::activeBackend() != backend) {
         qCritical() << "TLS backend initialization failed:" << backend;
         return 3;
+    }
+    if (backend == QStringLiteral("openssl")
+        && !QSslSocket::sslLibraryVersionString().startsWith(QStringLiteral("OpenSSL 3.0.7 "))) {
+        qCritical() << "Unexpected OpenSSL runtime:" << QSslSocket::sslLibraryVersionString();
+        return 7;
+    }
+    for (const auto &driver : {QStringLiteral("QODBC"), QStringLiteral("QPSQL"), QStringLiteral("QMIMER")}) {
+        if (!QSqlDatabase::addDatabase(driver, driver).isValid()) {
+            qCritical() << "SQL driver failed to load:" << driver;
+            return 8;
+        }
+        QSqlDatabase::removeDatabase(driver);
     }
     auto database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"));
     database.setDatabaseName(QStringLiteral(":memory:"));

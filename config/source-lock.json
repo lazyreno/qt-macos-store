@@ -4,6 +4,11 @@
     "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtbase-everywhere-src-6.10.1.tar.xz",
     "sha256": "5a6226f7e23db51fdc3223121eba53f3f5447cf0cc4d6cb82a3a2df7a65d265d"
   },
+  "qtlanguageserver": {
+    "version": "6.10.1",
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtlanguageserver-everywhere-src-6.10.1.tar.xz",
+    "sha256": "3360526b4f4d556673b31e29a49e15d02da52d5eaa53b0204d56a0ba160a556c"
+  },
   "qtshadertools": {
     "version": "6.10.1",
     "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtshadertools-everywhere-src-6.10.1.tar.xz",
@@ -19,6 +24,21 @@
     "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtdeclarative-everywhere-src-6.10.1.tar.xz",
     "sha256": "4fb4efb894e0b96288543505d69794d684bcfbe4940ce181d3e6817bda54843e"
   },
+  "qtquicktimeline": {
+    "version": "6.10.1",
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtquicktimeline-everywhere-src-6.10.1.tar.xz",
+    "sha256": "882ed289b4c229ace324e2545a71d7611c201626bc007d50e514bfd2f6e251b7"
+  },
+  "qtquick3d": {
+    "version": "6.10.1",
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtquick3d-everywhere-src-6.10.1.tar.xz",
+    "sha256": "17d40272becef0dab71b60333bcf0c23d1d25dcf1df16ee9bf0daa7e4de403e6"
+  },
+  "qtwebsockets": {
+    "version": "6.10.1",
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtwebsockets-everywhere-src-6.10.1.tar.xz",
+    "sha256": "272ac7e94418e2b13b3384d73ba89dbd6b746d7661b44dce906f8bfc0795bd01"
+  },
   "qttools": {
     "version": "6.10.1",
     "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qttools-everywhere-src-6.10.1.tar.xz",
@@ -29,6 +49,11 @@
     "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtmultimedia-everywhere-src-6.10.1.tar.xz",
     "sha256": "f7a4f9bc2840d4f0f9f7329f0dcb3d3500c54177b8e368091a3727c7320e67b8"
   },
+  "qtcharts": {
+    "version": "6.10.1",
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qtcharts-everywhere-src-6.10.1.tar.xz",
+    "sha256": "17992278017cfb8fafef74b61e35559d29482df959ba469327a45b3bb66e2af4"
+  },
   "qttranslations": {
     "version": "6.10.1",
     "url": "https://download.qt.io/archive/qt/6.10/6.10.1/submodules/qttranslations-everywhere-src-6.10.1.tar.xz",
@@ -36,8 +61,8 @@
   },
   "ffmpeg": {
     "version": "7.1.2",
-    "url": "https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz",
-    "sha256": "089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304"
+    "url": "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n7.1.2.tar.gz",
+    "sha256": "8cb1bb8cfa9aeae13279b4da42ae8307ae6777456d4270f2e603c95aa08ca8ef"
   },
   "nasm": {
     "version": "2.16.03",
@@ -45,8 +70,33 @@
     "sha256": "1412a1c760bbd05db026b6c0d1657affd6631cd0a63cddb6f73cc6d4aa616148"
   },
   "openssl": {
-    "version": "3.5.8",
-    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.8/openssl-3.5.8.tar.gz",
-    "sha256": "a8f84a39918ec6415ce765d9b429d313ba97b8143169c172e734b9514464f5b2"
+    "version": "3.0.7",
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.0.7/openssl-3.0.7.tar.gz",
+    "sha256": "83049d042a260e696f62406ac5c08bf706fd84383f945cf21bd61e9ed95c396e"
+  },
+  "iodbc": {
+    "version": "3.52.15",
+    "url": "https://github.com/openlink/iODBC/archive/v3.52.15.tar.gz",
+    "sha256": "f6b376b6dffb4807343d6d612ed527089f99869ed91bab0bbbb47fdea5ed6ace"
+  },
+  "postgresql": {
+    "version": "14.0",
+    "url": "https://github.com/PostgresApp/PostgresApp/releases/download/v2.5/Postgres-2.5-14.dmg",
+    "sha256": "c5ed7497f7e6986d556e5506fa6248851993cfec818dc8db037ab9c586d00c3c"
+  },
+  "mimer": {
+    "version": "11.0.8E",
+    "url": "https://install.mimer.com/qt/macOS/mimersql-1108E_universal.tgz",
+    "sha256": "918133da97a69c3002b9ea0a5ba9413de2fa44bba18de7496423013b60019e18"
+  },
+  "libclang": {
+    "version": "20.1.0",
+    "url": "https://download.qt.io/development_releases/prebuilt/libclang/qt/libclang-llvmorg-20.1.0-macos-universal.7z",
+    "sha256": "0bca8fe7e2f313e12a17ca3a6d44484c5dd5e2274038869398ed2eec36b8a9e4"
+  },
+  "llvm-license": {
+    "version": "20.1.0",
+    "url": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-20.1.0/llvm/LICENSE.TXT",
+    "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
   }
 }

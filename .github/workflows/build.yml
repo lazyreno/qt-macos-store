@@ -47,12 +47,20 @@ jobs:
       input-artifact: qt-base
       output-artifact: qt-quick
 
-  tools-media:
+  quick3d:
     needs: quick
     uses: ./.github/workflows/stage.yml
     with:
-      stage: tools-media
+      stage: quick3d
       input-artifact: qt-quick
+      output-artifact: qt-quick3d
+
+  tools-media:
+    needs: quick3d
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: tools-media
+      input-artifact: qt-quick3d
       output-artifact: qt-sdk
       package: true
 

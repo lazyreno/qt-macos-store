@@ -25,12 +25,12 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 360
     env:
       QT_STORE_STAGE: ${{ inputs.stage }}
       QT_STORE_PYTHON: ${{ github.workspace }}/work/tools/bin/python
-      QT_STORE_EXPECTED_ARCH: x86_64
+      QT_STORE_EXPECTED_ARCH: arm64
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned build tools
@@ -50,6 +50,11 @@ jobs:
           mkdir -p work/sdk
           tar -xzf work/transfer/sdk.tar.gz -C work/sdk
           rm -rf work/transfer
+      - name: Prepare iODBC bootstrap tools
+        if: inputs.stage == 'base'
+        run: |
+          brew install autoconf automake libtool
+          echo "IODBC_BOOTSTRAP_BIN=$(brew --prefix)/bin" >> "$GITHUB_ENV"
       - name: Build dependencies or Qt modules
         run: |
           if [[ "$QT_STORE_STAGE" == dependencies ]]; then
@@ -57,11 +62,19 @@ jobs:
           else
             bash scripts/build-qt.sh "$QT_STORE_STAGE"
           fi
+      - name: Save test-only OpenSSL and iODBC libraries
+        if: inputs.stage == 'base'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qt-verify-runtime
+          path: work/verification/
+          if-no-files-found: error
+          retention-days: 7
       - name: Pack intermediate SDK
         if: ${{ !inputs.package }}
         run: |
           mkdir -p work/transfer
-          tar -C work/sdk -czf work/transfer/sdk.tar.gz macos-store
+          COPYFILE_DISABLE=1 tar -C work/sdk -czf work/transfer/sdk.tar.gz macos-store inputs
       - name: Audit and package SDK
         if: inputs.package
         run: work/tools/bin/python scripts/sdk.py package
@@ -73,7 +86,7 @@ jobs:
           path: work/transfer/sdk.tar.gz
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 3
       - name: Upload SDK archive, checksum and index
         if: inputs.package
         uses: actions/upload-artifact@v4

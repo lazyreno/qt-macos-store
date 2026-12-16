@@ -1,15 +1,17 @@
 {
-  "sdkVersion": "20261215.1",
+  "sdkVersion": "20261216.1",
   "qtVersion": "6.10.1",
-  "runner": "macos-15-intel",
-  "xcodeVersion": "26.0.1",
-  "macosSdkVersion": "26.0",
+  "runner": "macos-15",
+  "xcodeVersion": "16.0",
+  "macosSdkVersion": "15.0",
   "minimumSystemVersion": "13.0",
+  "dependencyTargets": {"ffmpeg": "12.0", "openssl": "12.0", "iodbc": "10.9"},
   "architectures": ["x86_64", "arm64"],
-  "modules": ["qtbase", "qtshadertools", "qtsvg", "qtdeclarative", "qttools", "qtmultimedia", "qttranslations"],
+  "modules": ["qtbase", "qtlanguageserver", "qtshadertools", "qtsvg", "qtdeclarative", "qtquicktimeline", "qtquick3d", "qtwebsockets", "qttools", "qtmultimedia", "qtcharts", "qttranslations"],
   "stages": {
     "base": ["qtbase"],
-    "quick": ["qtshadertools", "qtsvg", "qtdeclarative"],
-    "tools-media": ["qttools", "qtmultimedia", "qttranslations"]
+    "quick": ["qtlanguageserver", "qtshadertools", "qtsvg", "qtdeclarative"],
+    "quick3d": ["qtquicktimeline", "qtquick3d"],
+    "tools-media": ["qtwebsockets", "qttools", "qtmultimedia", "qtcharts", "qttranslations"]
   }
 }
