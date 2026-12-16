@@ -131,6 +131,66 @@ class SDKTests(unittest.TestCase):
                 self.assertTrue(any(c[0] == "codesign" for c in calls))
                 self.assertEqual(any(c[:2] == ("install_name_tool", "-id") for c in calls), kind == "DYLIB")
 
+    def test_normalize_rewrites_distinct_dependencies_in_both_slices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            library = root / "external/lib/libavcodec.dylib"
+            library.parent.mkdir(parents=True)
+            library.write_bytes(b"\xca\xfe\xba\xbemacho-fixture")
+            (library.parent / "libswresample.dylib").write_bytes(b"dependency")
+            references = {"x86_64": "/build/ffmpeg/x86_64/libswresample.dylib",
+                          "arm64": "/build/ffmpeg/arm64/libswresample.dylib"}
+
+            def native_tool(*args):
+                if args[0] == "otool" and "-hv" in args:
+                    return "MH_MAGIC_64 X86_64 ALL 0x00 DYLIB 4 400 NOUNDEFS\n"
+                if args[0] == "otool" and "-L" in args:
+                    arch = args[args.index("-arch") + 1] if "-arch" in args else "x86_64"
+                    arches = ("x86_64", "arm64") if arch == "all" else (arch,)
+                    return "".join(f"\t{references[a]} (compatibility version 1.0.0)\n" for a in arches)
+                if args[:2] == ("install_name_tool", "-change"):
+                    for arch, reference in references.items():
+                        if reference == args[2]:
+                            references[arch] = args[3]
+                return ""
+
+            with patch.object(self.sdk, "run", side_effect=native_tool):
+                self.sdk.normalize(root)
+            self.assertEqual(references, {"x86_64": "@rpath/libswresample.dylib",
+                                          "arm64": "@rpath/libswresample.dylib"})
+
+    def test_dependency_audit_rejects_bad_reference_in_either_slice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lib").mkdir()
+            (root / "lib/libavcodec.dylib").write_bytes(b"\xca\xfe\xba\xbemacho-fixture")
+            (root / "lib/libswresample.dylib").write_bytes(b"dependency")
+            references = {"x86_64": "@rpath/libswresample.dylib",
+                          "arm64": "@rpath/libswresample.dylib"}
+
+            def native_tool(*args):
+                if args[:2] == ("lipo", "-archs"):
+                    return "x86_64 arm64"
+                if args[0] == "otool" and "-l" in args:
+                    return "cmd LC_BUILD_VERSION\nminos 13.0\n"
+                if args[0] == "otool" and "-L" in args:
+                    arch = args[args.index("-arch") + 1] if "-arch" in args else "x86_64"
+                    arches = ("x86_64", "arm64") if arch == "all" else (arch,)
+                    return "".join(f"\t{references[a]} (compatibility version 1.0.0)\n" for a in arches)
+                return ""
+
+            with patch.object(self.sdk, "run", side_effect=native_tool):
+                for arch in ("x86_64", "arm64"):
+                    for reference in (f"/build/ffmpeg/{arch}/libswresample.dylib",
+                                      "@rpath/missing.dylib", "@loader_path/missing.dylib"):
+                        with self.subTest(arch=arch, reference=reference):
+                            references[arch] = reference
+                            with self.assertRaisesRegex(ValueError, f"dependency.*{arch}"):
+                                self.sdk.audit_binaries(root)
+                            references[arch] = "@rpath/libswresample.dylib"
+                self.sdk.audit_binaries(root)
+            self.assertTrue((root / "metadata/binary-audit.json").is_file())
+
     def test_object_imports_remain_subject_to_private_api_audit(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

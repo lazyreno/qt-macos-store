@@ -196,9 +196,9 @@ def macho_files(root):
                     yield path
 
 
-def dependencies(path):
+def dependencies(path, arch="all"):
     return [line.strip().split(" (compatibility version", 1)[0]
-            for line in run("otool", "-L", path).splitlines()
+            for line in run("otool", "-arch", arch, "-L", path).splitlines()
             if " (compatibility version" in line]
 
 
@@ -325,15 +325,15 @@ def audit_binaries(root):
             objc = run("otool", "-arch", arch, "-ov", path)
             selectors = selector_references(objc)
             check_private_apis(imports, selectors)
-        for dependency in dependencies(path):
-            if not allowed_dependency(dependency):
-                raise ValueError(f"External/private dependency: {path}: {dependency}")
-            if dependency.startswith("@rpath/") and not (root / "lib" / dependency[7:]).exists():
-                # Plugin install IDs are returned by otool -L alongside actual dependencies.
-                if dependency != "@rpath/" + path.name:
-                    raise ValueError(f"Unresolved bundled dependency: {path}: {dependency}")
-            if dependency.startswith("@loader_path/") and not (path.parent / dependency[13:]).exists():
-                raise ValueError(f"Unresolved loader dependency: {path}: {dependency}")
+            for dependency in dependencies(path, arch):
+                if not allowed_dependency(dependency):
+                    raise ValueError(f"External/private dependency: {path} ({arch}): {dependency}")
+                if dependency.startswith("@rpath/") and not (root / "lib" / dependency[7:]).exists():
+                    # Plugin install IDs are returned by otool -L alongside actual dependencies.
+                    if dependency != "@rpath/" + path.name:
+                        raise ValueError(f"Unresolved bundled dependency: {path} ({arch}): {dependency}")
+                if dependency.startswith("@loader_path/") and not (path.parent / dependency[13:]).exists():
+                    raise ValueError(f"Unresolved loader dependency: {path} ({arch}): {dependency}")
         records.append({"path": str(path.relative_to(root)), "architectures": arches,
                         "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
     write_json(root / "metadata/binary-audit.json", records)
