@@ -9,7 +9,7 @@ mkdir -p "$test_root"
 "$QT_STORE_PYTHON" "$QT_STORE_ROOT/scripts/sdk.py" audit "$sdk"
 "$sdk/bin/qmake" -query QT_VERSION
 [[ "$("$sdk/bin/qmake" -query QT_INSTALL_PREFIX)" == "$sdk" ]]
-cmake -S "$QT_STORE_ROOT/tests/smoke" -B "$test_root/build" -G Ninja \
+cmake -S "$QT_STORE_ROOT/scripts/smoke" -B "$test_root/build" -G Ninja \
   "${qt_store_cmake_args[@]}" "-DCMAKE_PREFIX_PATH=$sdk;$sdk/external" \
   "-DQt6_ROOT=$sdk" "-DQT_QMAKE_EXECUTABLE=$sdk/bin/qmake" \
   "-DCMAKE_OSX_ARCHITECTURES=$(uname -m)"

@@ -50,3 +50,6 @@ __pycache__/
 # Local planning and execution notes
 /docs/
 .superpowers/
+
+# Local AI regression tests
+/tests/
