@@ -14,4 +14,6 @@ cmake -S "$QT_STORE_ROOT/scripts/smoke" -B "$test_root/build" -G Ninja \
   "-DQt6_ROOT=$sdk" "-DQT_QMAKE_EXECUTABLE=$sdk/bin/qmake" \
   "-DCMAKE_OSX_ARCHITECTURES=$(uname -m)"
 cmake --build "$test_root/build" --parallel "$QT_STORE_JOBS"
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$test_root/build/qt-store-smoke"
+for backend in openssl securetransport; do
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$test_root/build/qt-store-smoke" "$backend"
+done

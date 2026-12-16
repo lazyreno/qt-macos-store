@@ -58,52 +58,9 @@ jobs:
 
   relocation:
     needs: tools-media
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15-intel
-            arch: x86_64
-          - runner: macos-15
-            arch: arm64
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: qt-sdk
-          path: dist
-      - name: Install pinned build tools
-        run: |
-          python3 -m venv work/tools
-          work/tools/bin/python -m pip install --only-binary=:all: -r config/requirements-build.txt
-      - name: Check relocation runner tools
-        env:
-          QT_STORE_PYTHON: ${{ github.workspace }}/work/tools/bin/python
-          QT_STORE_EXPECTED_ARCH: ${{ matrix.arch }}
-        run: bash scripts/preflight.sh
-      - name: Verify checksum and relocate SDK
-        run: |
-          set -euo pipefail
-          cd dist
-          shasum -a 256 -c ./*.sha256
-          mkdir -p "$RUNNER_TEMP/relocated Qt"
-          tar -xzf ./*.tar.gz -C "$RUNNER_TEMP/relocated Qt"
-      - name: Compile and run SDK smoke test
-        env:
-          QT_STORE_PYTHON: ${{ github.workspace }}/work/tools/bin/python
-          QT_STORE_EXPECTED_ARCH: ${{ matrix.arch }}
-        run: |
-          bash scripts/smoke-test.sh "$RUNNER_TEMP/relocated Qt/macos-store" 2>&1 | tee smoke.log
-      - name: Save relocation evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: relocation-${{ matrix.runner }}
-          retention-days: 7
-          path: |
-            smoke.log
-            work/sdk/macos-store/metadata/environment/
-            ${{ runner.temp }}/qt-store-smoke/build/CMakeFiles/CMakeConfigureLog.yaml
-          if-no-files-found: warn
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/verify-sdk.yml
+    with:
+      sdk-run-id: ${{ github.run_id }}
