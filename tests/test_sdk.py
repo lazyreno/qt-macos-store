@@ -26,6 +26,61 @@ class SDKTests(unittest.TestCase):
         cls.sdk = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.sdk)
 
+    def framework_header(self, root, value=1):
+        framework = root / "lib/QtCore.framework"
+        headers = framework / "Versions/A/Headers"
+        headers.mkdir(parents=True)
+        (framework / "Versions/Current").symlink_to("A", target_is_directory=True)
+        (framework / "Headers").symlink_to("Versions/Current/Headers", target_is_directory=True)
+        header = headers / "qconfig.h"
+        header.write_text(f"#define QT_FEATURE_appstore_compliant {value}\n")
+        return header
+
+    def test_final_audit_reads_framework_configuration_header(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.framework_header(root)
+            for component in ("Core", "Gui", "Network", "Sql", "Concurrent", "Test", "Qml", "Quick",
+                              "QuickControls2", "OpenGL", "Svg", "Multimedia", "LinguistTools"):
+                config = root / f"lib/cmake/Qt6{component}/Qt6{component}Config.cmake"
+                config.parent.mkdir(parents=True)
+                config.write_text("# SDK fixture\n")
+            for name in ("platforms/libqcocoa.dylib", "multimedia/libffmpegmediaplugin.dylib",
+                         "multimedia/libdarwinmediaplugin.dylib", "sqldrivers/libqsqlite.dylib",
+                         "tls/libqopensslbackend.dylib", "tls/libqsecuretransportbackend.dylib"):
+                plugin = root / "plugins" / name
+                plugin.parent.mkdir(parents=True, exist_ok=True)
+                plugin.write_bytes(b"fixture")
+            for name in self.sdk.SOURCES:
+                license_file = root / "licenses" / name / "LICENSE"
+                license_file.parent.mkdir(parents=True)
+                license_file.write_text("Fixture license\n")
+            with patch.object(self.sdk, "audit_binaries") as binary_audit:
+                self.sdk.audit(root)
+            binary_audit.assert_called_once_with(root)
+
+    def test_disabled_framework_feature_is_rejected_during_binary_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.framework_header(root, -1)
+            # An unrelated non-Framework header must not override the actual QtCore header.
+            legacy_header = root / "include/QtCore/qconfig.h"
+            legacy_header.parent.mkdir(parents=True)
+            legacy_header.write_text("#define QT_FEATURE_appstore_compliant 1\n")
+            with patch.object(self.sdk, "macho_files", return_value=[]) as files:
+                with self.assertRaisesRegex(ValueError, "appstore-compliant is not enabled"):
+                    self.sdk.audit_binaries(root)
+            files.assert_not_called()
+
+    def test_missing_framework_header_is_rejected_before_binary_scan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lib/QtCore.framework").mkdir(parents=True)
+            with patch.object(self.sdk, "macho_files", return_value=[]) as files:
+                with self.assertRaisesRegex(ValueError, "Missing.*qconfig.h"):
+                    self.sdk.audit_binaries(root)
+            files.assert_not_called()
+
     def test_corrupt_download_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "source.tar.xz"

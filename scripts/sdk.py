@@ -279,10 +279,16 @@ def check_minos(load_commands, minimum):
             raise ValueError(f"Library minimum macOS {value} exceeds {minimum}")
 
 
-def audit(root):
-    header = root / "include/QtCore/qconfig.h"
+def check_appstore_feature(root):
+    header = root / "lib/QtCore.framework/Headers/qconfig.h"
+    if not header.is_file():
+        raise ValueError(f"Missing QtCore framework configuration header: {header}")
     if not re.search(r"#define QT_FEATURE_appstore_compliant 1\b", header.read_text()):
         raise ValueError("appstore-compliant is not enabled")
+
+
+def audit(root):
+    check_appstore_feature(root)
     for component in ("Core", "Gui", "Network", "Sql", "Concurrent", "Test", "Qml", "Quick",
                       "QuickControls2", "OpenGL", "Svg", "Multimedia", "LinguistTools"):
         if not (root / f"lib/cmake/Qt6{component}/Qt6{component}Config.cmake").is_file():
@@ -299,9 +305,8 @@ def audit(root):
 
 
 def audit_binaries(root):
-    header = root / "include/QtCore/qconfig.h"
-    if header.exists() and not re.search(r"#define QT_FEATURE_appstore_compliant 1\b", header.read_text()):
-        raise ValueError("appstore-compliant is not enabled")
+    if (root / "lib/QtCore.framework").exists():
+        check_appstore_feature(root)
     records = []
     paths = list(macho_files(root))
     if not paths:
