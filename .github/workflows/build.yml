@@ -1,8 +1,14 @@
 name: Build Qt Mac App Store SDK
 
-# Uploading or merging configuration must not start an expensive Qt build.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['.github/workflows/**', 'config/**', 'scripts/**']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/**', 'config/**', 'scripts/**']
 
 permissions:
   contents: read
@@ -17,10 +23,19 @@ concurrency:
 
 jobs:
   check:
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Validate release tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          expected="v$(jq -er '.sdkVersion' config/build.json)"
+          [[ "$GITHUB_REF_NAME" == "$expected" ]] || {
+            echo "Expected SDK tag $expected, got $GITHUB_REF_NAME" >&2
+            exit 1
+          }
       - run: python3 scripts/sdk.py check
       - run: for script in scripts/*.sh; do bash -n "$script"; done
 
@@ -72,3 +87,31 @@ jobs:
     uses: ./.github/workflows/verify-sdk.yml
     with:
       sdk-run-id: ${{ github.run_id }}
+
+  publish-release:
+    needs: relocation
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qt-sdk
+          path: dist
+      - name: Verify SDK files and publish GitHub Release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          qt_version=$(jq -er '.qtVersion' artifact-index.json)
+          archive="qt-$qt_version-macos-store-universal-$GITHUB_REF_NAME.tar.gz"
+          digest=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          printf '%s  %s\n' "$digest" "$archive" | diff - "$archive.sha256"
+          jq -e --arg tag "$GITHUB_REF_NAME" --arg archive "$archive" --arg digest "$digest" \
+            '("v" + .sdkVersion) == $tag and .archive == $archive and .sha256 == $digest' \
+            artifact-index.json >/dev/null
+          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" artifact-index.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "Qt $qt_version Mac App Store SDK (x86_64, arm64)."
